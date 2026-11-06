@@ -88,6 +88,44 @@ img {
   max-width: 100%;
 }
 
+.storefront-load-screen {
+  min-height: 100vh;
+  min-height: 100svh;
+  display: grid;
+  place-items: center;
+  padding: 24px;
+  text-align: center;
+}
+
+.storefront-load-message {
+  display: grid;
+  justify-items: center;
+  gap: 18px;
+}
+
+.storefront-load-message p {
+  margin: 0;
+}
+
+.storefront-spinner {
+  width: 36px;
+  height: 36px;
+  border: 3px solid var(--line);
+  border-top-color: var(--paper);
+  border-radius: 50%;
+  animation: storefront-spin 0.8s linear infinite;
+}
+
+@keyframes storefront-spin {
+  to { transform: rotate(360deg); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .storefront-spinner {
+    animation: none;
+  }
+}
+
 .site-shell {
   width: min(1440px, calc(100vw - 28px));
   margin: 0 auto;
@@ -664,6 +702,10 @@ p {
   color: var(--muted);
   line-height: 1.6;
   margin-bottom: 0;
+}
+
+.detail-copy {
+  text-align: justify;
 }
 
 .cart-drawer {

@@ -9,11 +9,10 @@ import { useEffect, useMemo, useState } from "react";
 import { ProductImage } from "@/components/ProductImage";
 import { SimpleRichText, contentHref, isSafeContentHref } from "@/components/SimpleRichText";
 import { publicAsset } from "@/lib/assets";
-import { buildClientProducts, isCustomProduct, readLegacyInventory, readProductOverrides } from "@/lib/product-storage";
+import { isCustomProduct } from "@/lib/product-storage";
 import { buildWhatsAppUrl, storeConfig } from "@/lib/store-config";
 import { cartChangedEvent, readCart, saveCart, type CartItem } from "@/lib/cart";
 import { formatCurrency } from "@/lib/format";
-import { products } from "@/lib/products";
 import { listProductsFromSupabase } from "@/lib/supabase/products";
 import { getHomepage } from "@/lib/supabase/homepage";
 import { defaultHomepageContent, type HomepageContent, type HomepageSection } from "@/types/homepage";
@@ -27,8 +26,9 @@ export function Storefront() {
   const [cart, setCart] = useState<CartItem[]>([]);
   const [cartReady, setCartReady] = useState(false);
   const [cartOpen, setCartOpen] = useState(false);
-  const [catalogProducts, setCatalogProducts] = useState<Product[]>(products);
-  const [catalogSource, setCatalogSource] = useState("Catalogo local");
+  const [catalogProducts, setCatalogProducts] = useState<Product[]>([]);
+  const [loadStatus, setLoadStatus] = useState<"loading" | "ready" | "error">("loading");
+  const [loadAttempt, setLoadAttempt] = useState(0);
   const [homepageContent, setHomepageContent] = useState<HomepageContent>(defaultHomepageContent);
   const [homepageSections, setHomepageSections] = useState<HomepageSection[]>([]);
   const [featuredIndex, setFeaturedIndex] = useState(0);
@@ -37,39 +37,40 @@ export function Storefront() {
   const [showBackToTop, setShowBackToTop] = useState(false);
 
   useEffect(() => {
-    let cancelled = false;
-    const localProducts = buildClientProducts(readProductOverrides(), readLegacyInventory());
-
     setCart(readCart());
     setCartReady(true);
+  }, []);
 
-    setCatalogProducts(localProducts);
+  useEffect(() => {
+    let cancelled = false;
 
-    async function loadSupabaseProducts() {
+    async function loadStorefront() {
       try {
-        const supabaseProducts = await listProductsFromSupabase();
+        const [supabaseProducts, homepage] = await Promise.all([
+          listProductsFromSupabase(),
+          getHomepage()
+        ]);
 
         if (!cancelled) {
           setCatalogProducts(supabaseProducts);
-          setCatalogSource("Supabase local");
+          setHomepageContent(homepage.content);
+          setHomepageSections(homepage.sections);
+          setLoadStatus("ready");
         }
       } catch (error) {
-        console.warn("Using local catalog fallback.", error);
+        if (!cancelled) {
+          console.error("Error al cargar la tienda.", error);
+          setLoadStatus("error");
+        }
       }
     }
 
-    loadSupabaseProducts();
-    void getHomepage().then(homepage => {
-      if (!cancelled) {
-        setHomepageContent(homepage.content);
-        setHomepageSections(homepage.sections);
-      }
-    }).catch(error => console.warn("Using default homepage content.", error));
+    void loadStorefront();
 
     return () => {
       cancelled = true;
     };
-  }, []);
+  }, [loadAttempt]);
 
   useEffect(() => {
     if (cartReady) saveCart(cart);
@@ -181,6 +182,27 @@ export function Storefront() {
     ].join("\n");
   }
 
+  if (loadStatus !== "ready") {
+    return (
+      <main className="storefront-load-screen" id="inicio" aria-busy={loadStatus === "loading"}>
+        {loadStatus === "loading" ? (
+          <div className="storefront-load-message" role="status">
+            <span className="storefront-spinner" aria-hidden="true" />
+            <p>Cargando…</p>
+          </div>
+        ) : (
+          <div className="storefront-load-message">
+            <p role="alert">No pudimos cargar la tienda. Intentá nuevamente.</p>
+            <button className="primary-action" type="button" onClick={() => {
+              setLoadStatus("loading");
+              setLoadAttempt(current => current + 1);
+            }}>Reintentar</button>
+          </div>
+        )}
+      </main>
+    );
+  }
+
   return (
     <main className="site-shell" id="inicio">
       <header className="topbar">
@@ -191,7 +213,7 @@ export function Storefront() {
 
         <nav className="nav-links" aria-label="Navegacion principal">
           <a href="#catalogo">Catalogo</a>
-          <a href="#clasificacion">Estado</a>
+          <a href="#clasificacion">Informacion</a>
           <a href="#contacto">Contacto</a>
         </nav>
 
@@ -268,7 +290,6 @@ export function Storefront() {
               <p className="eyebrow">Catalogo inicial</p>
               <h2>{visibleProducts.length} discos en catálogo</h2>
             </div>
-            <span>{catalogSource}</span>
           </div>
 
           <div className="product-grid">
