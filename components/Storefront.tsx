@@ -6,6 +6,7 @@ import { useContact } from "./ContactProvider";
 import { getProductDetailHref, getProductShareUrl } from "@/lib/product-links";
 import { ArrowUp, ChevronLeft, ChevronRight, MessageCircle, Minus, Pause, Play, Search, ShoppingBag, SlidersHorizontal, X } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
+import { thumbnailUrl } from "@/lib/thumbnails";
 import { ProductImage } from "@/components/ProductImage";
 import { SimpleRichText, contentHref, isSafeContentHref } from "@/components/SimpleRichText";
 import { publicAsset } from "@/lib/assets";
@@ -240,7 +241,7 @@ export function Storefront() {
           onFocusCapture={() => setCarouselInteracting(true)} onBlurCapture={event => { if (!event.currentTarget.contains(event.relatedTarget)) setCarouselInteracting(false); }}>
           <Link className="featured-record" href={getProductDetailHref(featuredProduct)} key={featuredProduct.id}>
             <span className="record-label">Destacado {featuredIndex + 1} de {featuredProducts.length}</span>
-            <ProductImage src={featuredProduct.photos[0]} alt={`${featuredProduct.artist} - ${featuredProduct.title}`} width={780} height={780} priority />
+            <ProductImage src={thumbnailUrl(featuredProduct, 1200)} fallbackSrc={featuredProduct.photos[0]} alt={`${featuredProduct.artist} - ${featuredProduct.title}`} width={780} height={780} priority />
             <div className="featured-record-copy">
               <span>{featuredProduct.artist}</span>
               <strong>{featuredProduct.title}</strong>
@@ -300,7 +301,7 @@ export function Storefront() {
               const imageContent = (
                 <>
                   <ProductImage
-                    src={product.photos[0]}
+                    src={thumbnailUrl(product, 640)} fallbackSrc={product.photos[0]}
                     alt={`${product.artist} - ${product.title}`}
                     width={520}
                     height={520}
@@ -474,7 +475,7 @@ function CartDrawer({
         ) : (
           products.map((product) => (
             <div className="cart-item" key={product.id}>
-              <ProductImage src={product.photos[0]} alt={product.title} width={76} height={76} />
+              <ProductImage src={thumbnailUrl(product, 160)} fallbackSrc={product.photos[0]} alt={product.title} width={76} height={76} />
               <div>
                 <strong>{product.title}</strong>
                 <span>{formatCurrency(product.price, product.currency)}</span>

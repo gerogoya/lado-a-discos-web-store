@@ -71,8 +71,17 @@ Usar `Project URL` como `NEXT_PUBLIC_SUPABASE_URL` y `Publishable` como `NEXT_PU
 Para cargar los productos iniciales y subir las imagenes locales a Supabase Storage, completar tambien `SUPABASE_SERVICE_ROLE_KEY` en `.env.local` con la key `SERVICE_ROLE_KEY` local y ejecutar:
 
 ```bash
-npm run db:seed:products
+npm run db:seed:local
 ```
+
+`db:seed:local` obtiene las credenciales de la instancia local desde Supabase CLI,
+sin usar el destino de `.env.local`. Conserva productos y galerías existentes.
+Para ver esos datos, iniciar la aplicación con `npm run dev:local`.
+
+`db:seed:products` usa `.env.local` y bloquea destinos remotos por defecto.
+Solo para una carga remota deliberada de datos de ejemplo, admite `-- --allow-remote`.
+Las nuevas filas usan IDs válidos del catálogo y quedan marcadas para revisión;
+las opciones desactivadas no se reactivan automáticamente.
 
 ## GitHub Pages con Supabase Cloud
 
