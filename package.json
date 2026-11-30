@@ -14,7 +14,11 @@
     "build": "next build",
     "start": "next start",
     "lint": "next lint",
-    "db:seed:products": "node --env-file=.env.local scripts/seed-supabase-products.mjs"
+    "db:seed:products": "node --env-file=.env.local scripts/seed-supabase-products.mjs",
+    "test:thumbnails": "node scripts/test-thumbnails.mjs",
+    "images:thumbnails": "node --env-file=.env.local scripts/generate-product-thumbnails.mjs",
+    "db:seed:local": "node scripts/seed-local-products.mjs",
+    "test:seed": "node scripts/test-seed-products.mjs"
   },
   "dependencies": {
     "@supabase/ssr": "^0.12.5",
@@ -29,6 +33,7 @@
     "@types/node": "^22.10.1",
     "@types/react": "^19.0.1",
     "@types/react-dom": "^19.0.2",
+    "sharp": "^0.35.5",
     "supabase": "^2.116.0",
     "typescript": "^5.7.2"
   }

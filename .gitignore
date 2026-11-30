@@ -35,3 +35,6 @@ playwright-report/
 .DS_Store
 Thumbs.db
 .vscode/
+
+# Isolated QA output
+.next-review/

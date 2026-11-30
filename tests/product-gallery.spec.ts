@@ -22,7 +22,7 @@ test.afterAll(async () => {
 test("five-image gallery preserves existing images, order, retry and storefront cover", async ({ page }) => {
   const { data: options } = await admin.from("catalog_options").select().eq("active", true);
   const optionIds = Object.fromEntries(["artist", "genre", "format", "media_condition", "sleeve_condition"].map(kind => [`${kind}_id`, options!.find(option => option.kind === kind)!.id]));
-  const created = await admin.from("products").insert({ ...optionIds, title, slug: `gallery-${Date.now()}`, artist: "", album: title, status: "published" }).select().single();
+  const created = await admin.from("products").insert({ ...optionIds, title, slug: `gallery-${Date.now()}`, artist: "", album: title, status: "published", visible_in_main_list: true }).select().single();
   if (created.error) throw created.error;
   productId = created.data.id;
   await page.route("**/*", async route => {
@@ -68,10 +68,13 @@ test("five-image gallery preserves existing images, order, retry and storefront 
   await page.reload();
   await page.getByPlaceholder("Buscar producto...").fill(title);
   await expect(editor.locator("li")).toHaveCount(5);
+  const removedPath = saved[2].storage_path;
   await editor.getByRole("button", { name: "Quitar imagen 3", exact: true }).click();
   await row.getByRole("button", { name: "Guardar", exact: true }).click();
   await expect(editor.locator("li")).toHaveCount(4);
   await expect(page.getByText("Cambios guardados", { exact: true })).toBeVisible();
+  const remaining = await admin.storage.from("product-images").list(productId);
+  expect(remaining.data!.some(file => file.name.startsWith(removedPath.split("/").pop()!))).toBe(false);
   const beforeFailure = (await admin.from("product_images").select().eq("product_id", productId).order("sort_order")).data!.map(image => image.storage_path);
   await editor.getByLabel("Imágenes", { exact: true }).setInputFiles(files[5]);
   await expect(editor.locator("li")).toHaveCount(5);
@@ -138,6 +141,7 @@ test("five-image gallery preserves existing images, order, retry and storefront 
   await row.getByRole("button", { name: "Guardar", exact: true }).click();
   await expect(page.getByText("Cambios guardados", { exact: true })).toBeVisible();
   expect((await admin.from("product_images").select().eq("product_id", productId)).data).toHaveLength(0);
+  expect((await admin.storage.from("product-images").list(productId)).data).toHaveLength(0);
   await page.goto(`/producto/?slug=${created.data.slug}`);
   await expect(gallery.locator(".detail-gallery-stage img")).toHaveAttribute("src", /lado-a-discos-logo/);
   await expect(gallery.locator(".detail-gallery-controls button")).toHaveCount(0);
