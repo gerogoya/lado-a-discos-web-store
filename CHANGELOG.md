@@ -2,6 +2,14 @@
 
 Este registro resume cambios, mejoras y correcciones relevantes de Lado A Discos.
 
+## Sprint 9 — Ficha de producto y descripciones
+
+- Galería centrada de hasta 760 px con la información debajo en escritorio y móvil.
+- Fotos en WebP con respaldo en el original, también al ampliar.
+- Descripciones de hasta 2000 caracteres con «Ver más» y «Ver menos» a partir del carácter 601.
+
+Más detalles en [Sprint 9](SPRINT-9.md).
+
 ## Sprint 6 — Catálogo, disponibilidad y carrito
 
 ### Agregado

@@ -3,11 +3,11 @@ export const thumbnailSizes = [640, 160, 1200] as const;
 export function thumbnailPath(path: string, size: number) {
   return `${path}.thumb-v1-${size}.webp`;
 }
-export function thumbnailUrl(product: Product, size: 640 | 160 | 1200) {
-  const image = product.images?.[0];
-  if (!image) return product.photos[0];
+export function thumbnailUrl(product: Product, size: 640 | 160 | 1200, index = 0) {
+  const image = product.images?.[index];
+  if (!image) return product.photos[index];
   const url = new URL(image.publicUrl);
-  url.pathname += `.thumb-v1-${size}.webp`;
+  url.pathname = thumbnailPath(url.pathname, size);
   return url.toString();
 }
 export async function generateThumbnails(file: File) {

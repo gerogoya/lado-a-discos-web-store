@@ -9,7 +9,7 @@ const MIN_ZOOM = 1;
 const MAX_ZOOM = 3;
 const ZOOM_STEP = 0.5;
 
-export function ProductGallery({ photos, title }: { photos: string[]; title: string }) {
+export function ProductGallery({ photos, previews, title }: { photos: string[]; previews: string[]; title: string }) {
   const [active, setActive] = useState(0);
   const [viewerOpen, setViewerOpen] = useState(false);
   const [zoom, setZoom] = useState(MIN_ZOOM);
@@ -68,7 +68,7 @@ export function ProductGallery({ photos, title }: { photos: string[]; title: str
         title="Ampliar imagen"
         onClick={() => setViewerOpen(true)}
       >
-        <ProductImage src={images[index]} alt={`${title}, imagen ${index + 1} de ${images.length}`} width={900} height={900} priority />
+        <ProductImage src={previews[index] ?? images[index]} fallbackSrc={images[index]} alt={`${title}, imagen ${index + 1} de ${images.length}`} width={900} height={900} priority />
         <span className="detail-gallery-expand" aria-hidden="true"><Maximize2 size={20} /></span>
       </button>
     </div>
@@ -105,7 +105,7 @@ export function ProductGallery({ photos, title }: { photos: string[]; title: str
         onDragStart={event => event.preventDefault()}
       >
         <div className="image-viewer-canvas" style={{ width: `${zoom * 100}%`, height: `${zoom * 100}%` }}>
-          <ProductImage src={images[index]} alt={`${title}, imagen ampliada ${index + 1} de ${images.length}`} width={1800} height={1800} priority />
+          <ProductImage src={previews[index] ?? images[index]} fallbackSrc={images[index]} alt={`${title}, imagen ampliada ${index + 1} de ${images.length}`} width={1800} height={1800} priority />
         </div>
       </div>
       <footer className="image-viewer-controls">

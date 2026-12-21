@@ -13,7 +13,7 @@ import type { ProductImageRecord } from "@/types/product-image";
 export type { ProductImageRecord } from "@/types/product-image";
 
 export const productImageBucket = "product-images";
-export const productDescriptionMaxLength = 600;
+export const productDescriptionMaxLength = 2000;
 
 export type ProductIdentifierRecord = {
   id: string;

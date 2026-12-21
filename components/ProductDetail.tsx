@@ -1,5 +1,6 @@
 "use client";
 
+import { thumbnailUrl } from "@/lib/thumbnails";
 import Link from "next/link";
 import { useContact } from "./ContactProvider";
 import { getProductShareUrl } from "@/lib/product-links";
@@ -19,6 +20,9 @@ export function ProductDetail({ product: initialProduct }: { product: Product })
   const [origin, setOrigin] = useState<string>();
   const product = initialProduct;
   const status = product.status;
+  const [expanded, setExpanded] = useState(false);
+  const description = Array.from(product.description || "");
+  const hasMore = description.length > 600;
   const [cart, setCart] = useState<CartItem[]>([]);
 
   useEffect(() => {
@@ -60,7 +64,7 @@ export function ProductDetail({ product: initialProduct }: { product: Product })
       </header>
 
       <section className="product-detail-grid">
-        <ProductGallery key={`${product.id}:${product.photos.join("|")}`} photos={product.photos} title={`${product.artist} - ${product.title}`} />
+        <ProductGallery key={`${product.id}:${product.photos.join("|")}`} photos={product.photos} previews={product.photos.map((_, index) => thumbnailUrl(product, 1200, index))} title={`${product.artist} - ${product.title}`} />
 
         <div className="detail-info">
           <p className="eyebrow">{[product.genre, product.country, product.year].filter(Boolean).join(" · ")}</p>
@@ -77,7 +81,15 @@ export function ProductDetail({ product: initialProduct }: { product: Product })
             <span>Estado <strong>{statusLabel(status)}</strong></span>
           </div>
 
-          {product.description && <p className="detail-copy">{product.description}</p>}
+          {product.description && <div>
+            <p className="detail-copy" id="product-description">
+              {hasMore && !expanded ? description.slice(0, 600).join("") + "…" : product.description}
+            </p>
+            {hasMore && <button type="button" className="detail-more" aria-expanded={expanded}
+              aria-controls="product-description" onClick={() => setExpanded(value => !value)}>
+              {expanded ? "Ver menos" : "Ver más"}
+            </button>}
+          </div>}
 
           <div className="detail-actions">
             {canAddToCart && <button className="primary-action" type="button" disabled={isInCart} onClick={addToCart}>

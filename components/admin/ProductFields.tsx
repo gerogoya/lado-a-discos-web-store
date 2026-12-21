@@ -1,5 +1,6 @@
 "use client";
 
+import { productDescriptionMaxLength } from "@/lib/supabase/products";
 import { CatalogField } from "./CatalogOptions";
 import { type CatalogKind, type CatalogOption } from "@/types/catalog";
 import type { Product } from "@/types/product";
@@ -56,7 +57,7 @@ export function ProductFields({ product, onChange, featuredDisabled = false, onF
       }
       onChange({ featured: event.target.checked });
     }} />Destacado en el hero</label>
-    <label className="admin-field admin-field-wide"><span>Descripción</span><textarea maxLength={600} value={product.description} onChange={event => onChange({ description: event.target.value })} /></label>
+    <label className="admin-field admin-field-wide"><span>Descripción</span><textarea maxLength={productDescriptionMaxLength} value={product.description} onChange={event => onChange({ description: event.target.value })} /></label>
     {product.needsReview && <label className="catalog-review admin-field-wide"><input type="checkbox" onChange={event => { if (event.target.checked) onChange({ needsReview: false }); }} />Confirmar que revisé los datos heredados de este disco.</label>}
   </div>;
 }
