@@ -1,11 +1,12 @@
 "use client";
 
+import { WhatsAppIcon } from "./WhatsAppIcon";
 import Link from "next/link";
 import { ContactSection } from "./ContactSection";
 import { useContact } from "./ContactProvider";
 import { getProductDetailHref, getProductShareUrl } from "@/lib/product-links";
-import { ArrowUp, ChevronLeft, ChevronRight, MessageCircle, Minus, Pause, Play, Search, ShoppingBag, SlidersHorizontal, X } from "lucide-react";
-import { useEffect, useMemo, useState } from "react";
+import { ArrowUp, Check, ChevronLeft, ChevronRight, MessageCircle, Minus, Pause, Play, Plus, Search, ShoppingBag, SlidersHorizontal, X } from "lucide-react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { thumbnailUrl } from "@/lib/thumbnails";
 import { ProductImage } from "@/components/ProductImage";
 import { SimpleRichText, contentHref, isSafeContentHref } from "@/components/SimpleRichText";
@@ -24,6 +25,15 @@ export function Storefront() {
   const contact = useContact();
   const [query, setQuery] = useState("");
   const [genre, setGenre] = useState("Todos");
+  const filterDialog = useRef<HTMLDialogElement>(null);
+  useEffect(() => {
+    const mobile = window.matchMedia("(max-width: 860px)");
+    const closeOnDesktop = () => {
+      if (!mobile.matches) filterDialog.current?.close();
+    };
+    mobile.addEventListener("change", closeOnDesktop);
+    return () => mobile.removeEventListener("change", closeOnDesktop);
+  }, []);
   const [cart, setCart] = useState<CartItem[]>([]);
   const [cartReady, setCartReady] = useState(false);
   const [cartOpen, setCartOpen] = useState(false);
@@ -33,6 +43,7 @@ export function Storefront() {
   const [homepageContent, setHomepageContent] = useState<HomepageContent>(defaultHomepageContent);
   const [homepageSections, setHomepageSections] = useState<HomepageSection[]>([]);
   const [featuredIndex, setFeaturedIndex] = useState(0);
+  const swipeStart = useRef<{ x: number; y: number } | null>(null);
   const [carouselPaused, setCarouselPaused] = useState(false);
   const [carouselInteracting, setCarouselInteracting] = useState(false);
   const [showBackToTop, setShowBackToTop] = useState(false);
@@ -204,6 +215,20 @@ export function Storefront() {
     );
   }
 
+  const genreOptions = (
+    <div className="genre-grid">
+      {["Todos", ...genresForCatalog].map(item => (
+        <button className={genre === item ? "chip active" : "chip"} type="button" key={item}
+          aria-pressed={genre === item} onClick={() => {
+            setGenre(item);
+            filterDialog.current?.close();
+          }}>
+          {item}
+        </button>
+      ))}
+    </div>
+  );
+
   return (
     <main className="site-shell" id="inicio">
       <header className="topbar">
@@ -239,7 +264,26 @@ export function Storefront() {
         {featuredProduct && <div className="featured-carousel" role="region" aria-label="Discos destacados"
           onMouseEnter={() => setCarouselInteracting(true)} onMouseLeave={() => setCarouselInteracting(false)}
           onFocusCapture={() => setCarouselInteracting(true)} onBlurCapture={event => { if (!event.currentTarget.contains(event.relatedTarget)) setCarouselInteracting(false); }}>
-          <Link className="featured-record" href={getProductDetailHref(featuredProduct)} key={featuredProduct.id}>
+          <Link className="featured-record" href={getProductDetailHref(featuredProduct)} key={featuredProduct.id}
+            onTouchStart={event => {
+              const touch = event.touches[0];
+              swipeStart.current = event.touches.length === 1 && featuredProducts.length > 1 &&
+                window.matchMedia("(max-width: 860px)").matches
+                ? { x: touch.clientX, y: touch.clientY } : null;
+            }}
+            onTouchCancel={() => { swipeStart.current = null; }}
+            onTouchEnd={event => {
+              const start = swipeStart.current;
+              swipeStart.current = null;
+              if (!start) return;
+              const touch = event.changedTouches[0];
+              const dx = touch.clientX - start.x;
+              const dy = touch.clientY - start.y;
+              if (Math.abs(dx) < 48 || Math.abs(dx) <= Math.abs(dy)) return;
+              event.preventDefault();
+              const count = featuredProducts.length;
+              setFeaturedIndex(current => (current + (dx < 0 ? 1 : -1) + count) % count);
+            }}>
             <span className="record-label">Destacado {featuredIndex + 1} de {featuredProducts.length}</span>
             <ProductImage src={thumbnailUrl(featuredProduct, 1200)} fallbackSrc={featuredProduct.photos[0]} alt={`${featuredProduct.artist} - ${featuredProduct.title}`} width={780} height={780} priority />
             <div className="featured-record-copy">
@@ -270,19 +314,25 @@ export function Storefront() {
 
           <label className="search-field">
             <Search size={18} />
-            <input value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Buscar artista, titulo, genero..." />
+            <input aria-label="Buscar artista, título o género" value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Buscar artista, titulo, genero..." />
           </label>
 
           <div className="filter-stack">
             <span className="filter-label">Genero</span>
-            <div className="genre-grid">
-              {["Todos", ...genresForCatalog].map((item) => (
-                <button className={genre === item ? "chip active" : "chip"} type="button" key={item} onClick={() => setGenre(item)}>
-                  {item}
-                </button>
-              ))}
-            </div>
+            {genreOptions}
           </div>
+          <dialog className="genre-dialog" ref={filterDialog} aria-labelledby="genre-title"
+            onClick={event => {
+              if (event.target === event.currentTarget) event.currentTarget.close();
+            }}>
+            <div className="genre-heading">
+              <h2 id="genre-title">Filtrar por género</h2>
+              <button type="button" className="chip" aria-label="Cerrar filtros" onClick={() => filterDialog.current?.close()}>
+                <X size={20} />
+              </button>
+            </div>
+            {genreOptions}
+          </dialog>
         </aside>
 
         <div className="catalog-content">
@@ -291,7 +341,15 @@ export function Storefront() {
               <p className="eyebrow">Catalogo inicial</p>
               <h2>{visibleProducts.length} discos en catálogo</h2>
             </div>
+            <button type="button" className="chip mobile-filter" aria-haspopup="dialog" onClick={() => filterDialog.current?.showModal()}>
+              <SlidersHorizontal size={17} /> Filtros
+            </button>
           </div>
+          {genre !== "Todos" && (
+            <button type="button" className="chip active mobile-filter" aria-label={`Quitar filtro ${genre}`} onClick={() => setGenre("Todos")}>
+              {genre} <X size={16} />
+            </button>
+          )}
 
           <div className="product-grid">
             {visibleProducts.map((product) => {
@@ -337,6 +395,7 @@ export function Storefront() {
                     <div className="condition-row">
                       {product.mediaCondition && <span>Disco {product.mediaCondition}</span>}
                       {product.sleeveCondition && <span>Tapa {product.sleeveCondition}</span>}
+                      <small className="card-origin">Origen: {product.country || "Sin especificar"}</small>
                     </div>
                     <div className="product-purchase-row">
                       <strong>{formatCurrency(product.price, product.currency)}</strong>
@@ -348,7 +407,8 @@ export function Storefront() {
                           disabled={isInCart}
                           onClick={() => addToCart(product)}
                         >
-                          {isInCart ? "En carrito" : "Agregar"}
+                          <span>{isInCart ? "En carrito" : "Agregar"}</span>
+                          {isInCart ? <Check size={20} aria-hidden="true" /> : <Plus size={20} aria-hidden="true" />}
                         </button>}
                     </div>
                   </div>
@@ -386,6 +446,17 @@ export function Storefront() {
         onRemove={removeFromCart}
         orderUrl={buildWhatsAppUrl(buildOrderMessage(), contact.whatsapp)}
       />
+      {!cartOpen && contact.whatsapp && (
+        <a
+          className="floating-whatsapp"
+          href={buildWhatsAppUrl("Hola, estoy viendo el catálogo de Lado A Discos y quisiera hacer una consulta.", contact.whatsapp)}
+          aria-label="Consultar a Lado A Discos por WhatsApp"
+          target="_blank"
+          rel="noopener noreferrer"
+        >
+          <WhatsAppIcon size={27} />
+        </a>
+      )}
       <button
         className={`back-to-top${showBackToTop ? " visible" : ""}`}
         type="button"

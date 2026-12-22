@@ -4,7 +4,8 @@ import { thumbnailUrl } from "@/lib/thumbnails";
 import Link from "next/link";
 import { useContact } from "./ContactProvider";
 import { getProductShareUrl } from "@/lib/product-links";
-import { ArrowLeft, MessageCircle, ShoppingBag } from "lucide-react";
+import { WhatsAppIcon } from "./WhatsAppIcon";
+import { ArrowLeft, ShoppingBag } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 import { ProductImage } from "@/components/ProductImage";
 import { ProductGallery } from "@/components/ProductGallery";
@@ -97,7 +98,7 @@ export function ProductDetail({ product: initialProduct }: { product: Product })
                 {isInCart ? "En carrito" : "Agregar al carrito"}
               </button>}
             <a className="secondary-action" href={whatsappUrl} target="_blank">
-              <MessageCircle size={18} />
+              <WhatsAppIcon />
               Consultar
             </a>
           </div>
