@@ -95,3 +95,24 @@
   .catalog-icon { width: 34px; height: 34px; }
   .catalog-dialog { padding: 18px; }
 }
+
+.seo-banner, .seo-dialog {
+  color: #272118;
+  background: #f6f4ed;
+  border: 1px solid #bdb6a6;
+  border-radius: 12px;
+  padding: 1rem;
+}
+.seo-banner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: .8rem;
+  margin-block: 1rem;
+}
+.seo-banner[data-pending="true"] { background: #fff2d5; border-color: #b97816; }
+.seo-banner small { display: block; margin-top: .35rem; }
+.seo-dialog { width: min(92vw, 32rem); margin: auto; }
+.seo-dialog::backdrop { background: rgb(0 0 0 / 55%); }
+.seo-dialog .admin-actions { flex-wrap: wrap; margin-top: 1rem; }

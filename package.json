@@ -11,7 +11,7 @@
     "test:gallery": "node scripts/test-gallery.mjs",
     "test:homepage": "node scripts/test-homepage.mjs",
     "test:admin": "playwright test",
-    "build": "next build",
+    "build": "node scripts/build-seo.mjs",
     "start": "next start",
     "lint": "next lint",
     "db:seed:products": "node --env-file=.env.local scripts/seed-supabase-products.mjs",

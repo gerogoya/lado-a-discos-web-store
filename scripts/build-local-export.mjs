@@ -3,8 +3,8 @@ import { fileURLToPath } from "node:url";
 import { localSupabase, projectRoot } from "./local-supabase.mjs";
 
 const config = localSupabase();
-const next = fileURLToPath(new URL("../node_modules/next/dist/bin/next", import.meta.url));
-const result = spawnSync(process.execPath, [next, "build"], {
+const next = fileURLToPath(new URL("./build-seo.mjs", import.meta.url));
+const result = spawnSync(process.execPath, [next], {
   cwd: projectRoot, stdio: "inherit", windowsHide: true,
   env: { ...process.env, GITHUB_PAGES: "true", NEXT_PUBLIC_BASE_PATH: "",
     NEXT_PUBLIC_SUPABASE_URL: config.API_URL,

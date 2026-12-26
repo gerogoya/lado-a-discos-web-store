@@ -1,7 +1,9 @@
-import { products } from "@/lib/products";
 import { publicAsset } from "@/lib/assets";
 
-const staticSlugs = new Set(products.map(product => product.slug));
+// Preserve previously exported URLs without embedding old product data.
+export const historicalRoutes = Array.from({ length: 53 }, (_, i) =>
+  "vinilo-12-pulgadas-" + String(i + 1).padStart(3, "0"));
+const staticSlugs = new Set<string>([...historicalRoutes, ...JSON.parse(process.env.NEXT_PUBLIC_SEO_ROUTES || "[]")]);
 export const siteUrl = "https://www.ladoadiscos.com";
 
 export function getProductDetailHref(product: { slug: string }) {

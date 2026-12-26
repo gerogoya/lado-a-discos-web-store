@@ -5,6 +5,11 @@ on:
     branches:
       - main
   workflow_dispatch:
+    inputs:
+      ticket:
+        description: Optional publication ID supplied by the admin backend
+        required: false
+        type: string
 
 permissions:
   contents: read
@@ -17,10 +22,29 @@ concurrency:
 
 jobs:
   build:
+    if: github.ref == 'refs/heads/main'
+    outputs:
+      ticket: ${{ steps.begin.outputs.ticket }}
     runs-on: ubuntu-latest
     steps:
       - name: Checkout
         uses: actions/checkout@v4
+
+      - name: Register catalog build
+        id: begin
+        env:
+          TICKET: ${{ inputs.ticket }}
+          SEO_URL: ${{ vars.NEXT_PUBLIC_SUPABASE_URL }}
+          SEO_SECRET: ${{ secrets.SEO_CALLBACK_SECRET }}
+        run: |
+          action=start
+          if [ -z "$TICKET" ]; then
+            TICKET=$(cat /proc/sys/kernel/random/uuid)
+            action=main
+          fi
+          [[ "$TICKET" =~ ^[a-f0-9-]{36}$ ]]
+          bash scripts/report-seo.sh "$action" "$TICKET"
+          echo "ticket=$TICKET" >> "$GITHUB_OUTPUT"
 
       - name: Configure Pages
         id: pages
@@ -43,12 +67,18 @@ jobs:
           NEXT_PUBLIC_SUPABASE_URL: ${{ vars.NEXT_PUBLIC_SUPABASE_URL }}
           NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: ${{ vars.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY }}
 
+      - name: Validate exported product HTML
+        run: node scripts/validate-seo-html.mjs
+        env:
+          NEXT_PUBLIC_BASE_PATH: ${{ steps.pages.outputs.base_path }}
+
       - name: Upload artifact
         uses: actions/upload-pages-artifact@v4
         with:
           path: ./out
 
   deploy:
+    if: github.ref == 'refs/heads/main'
     environment:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}
@@ -58,3 +88,17 @@ jobs:
       - name: Deploy to GitHub Pages
         id: deployment
         uses: actions/deploy-pages@v4
+
+  report:
+    needs: [build, deploy]
+    if: always() && github.ref == 'refs/heads/main' && needs.build.outputs.ticket != ''
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Record Pages result
+        env:
+          SEO_URL: ${{ vars.NEXT_PUBLIC_SUPABASE_URL }}
+          SEO_SECRET: ${{ secrets.SEO_CALLBACK_SECRET }}
+          TICKET: ${{ needs.build.outputs.ticket }}
+          RESULT: ${{ needs.deploy.result == 'success' && 'success' || 'failure' }}
+        run: bash scripts/report-seo.sh "$RESULT" "$TICKET"

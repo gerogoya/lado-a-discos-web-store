@@ -411,3 +411,8 @@ enabled = true
 # declarative_schema_path = "./schemas"
 # JSON string passed through to pg-delta SQL formatting.
 # format_options = "{\"keywordCase\":\"upper\",\"indent\":2,\"maxWidth\":80,\"commaStyle\":\"trailing\"}"
+
+[functions.catalog-seo]
+# Handler checks the caller through PostgREST or the workflow callback secret.
+verify_jwt = false
+entrypoint = "./functions/catalog-seo/index.js"
