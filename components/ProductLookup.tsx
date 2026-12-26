@@ -10,13 +10,13 @@ import { getProductBySlugFromSupabase } from "@/lib/supabase/products";
 import { productPageTitle } from "@/lib/page-titles";
 import type { Product } from "@/types/product";
 
-export function ProductLookup({ slug }: { slug?: string }) {
-  return <ResolvedProduct key={slug || "missing"} slug={slug} />;
+export function ProductLookup({ slug, initial }: { slug?: string; initial?: Product }) {
+  return <ResolvedProduct key={slug || "missing"} slug={slug} initial={initial} />;
 }
 
-function ResolvedProduct({ slug }: { slug?: string }) {
-  const [product, setProduct] = useState<Product | null>(null);
-  const [status, setStatus] = useState<"loading" | "ready" | "missing" | "error">(slug ? "loading" : "missing");
+function ResolvedProduct({ slug, initial }: { slug?: string; initial?: Product }) {
+  const [product, setProduct] = useState<Product | null>(initial ?? null);
+  const [status, setStatus] = useState<"loading" | "ready" | "missing" | "error">(initial ? "ready" : slug ? "loading" : "missing");
 
   useEffect(() => {
     if (!slug) {
@@ -28,8 +28,6 @@ function ResolvedProduct({ slug }: { slug?: string }) {
     const requestedSlug = slug;
 
     async function loadProduct() {
-      setStatus("loading");
-
       try {
         const supabaseProduct = await getProductBySlugFromSupabase(requestedSlug);
 
@@ -37,7 +35,7 @@ function ResolvedProduct({ slug }: { slug?: string }) {
           return;
         }
 
-        if (!supabaseProduct || supabaseProduct.status === "draft") {
+        if (!supabaseProduct || supabaseProduct.status === "draft" || (supabaseProduct.status !== "published" && !supabaseProduct.visibleInMainList)) {
           setStatus("missing");
           return;
         }

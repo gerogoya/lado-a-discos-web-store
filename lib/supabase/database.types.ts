@@ -19,6 +19,14 @@ export type Json = string | number | boolean | null | { [key: string]: Json | un
 export type Database = {
   public: {
     Tables: {
+      catalog_seo: {
+        Row: { singleton: boolean; revision: number; published: number; target: number;
+          request_id: string | null; stage: "idle" | "sending" | "accepted" | "running" | "failed";
+          changed_at: string; published_at: string | null };
+        Insert: never;
+        Update: never;
+        Relationships: [];
+      };
       contact_settings: {
         Row: { id: boolean; heading: string; address: string; attendance: string; hours: string; whatsapp: string; email: string; map_query: string; map_visible: boolean; socials: Json; updated_at: string };
         Insert: Partial<Database["public"]["Tables"]["contact_settings"]["Row"]>;

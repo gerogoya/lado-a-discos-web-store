@@ -2,6 +2,7 @@
 
 import "./catalog.css";
 
+import { SeoCatalogStatus } from "@/components/admin/SeoCatalogStatus";
 import Link from "next/link";
 import type { Session } from "@supabase/supabase-js";
 import { AlertCircle, CheckCircle2, ImagePlus, Lock, PackageCheck, Plus, Save, Search, Star, Trash2, X } from "lucide-react";
@@ -63,6 +64,7 @@ const emptyProductForm: ProductFormState = {
 
 export default function AdminPage() {
   const [section, setSection] = useState<"products" | "options" | "homepage" | "contact">("products");
+  const [seoVersion, setSeoVersion] = useState(0);
   const [loggedIn, setLoggedIn] = useState(false);
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -270,7 +272,7 @@ export default function AdminPage() {
     } catch (error) {
       showToast("error", metadataSaved ? "Datos guardados; faltan las imágenes" : "No se pudo guardar",
         getErrorMessage(error, "No se pudo guardar el disco."));
-    } finally { setSavingProductId(null); }
+    } finally { setSeoVersion(v => v + 1); setSavingProductId(null); }
   }
 
   async function deleteProduct(product: Product) {
@@ -288,6 +290,7 @@ export default function AdminPage() {
     } catch (error) {
       showToast("error", "No se pudo eliminar", getErrorMessage(error, "No se pudo eliminar el producto."));
     } finally {
+      setSeoVersion(v => v + 1);
       setDeletingProductId(null);
     }
   }
@@ -321,7 +324,7 @@ export default function AdminPage() {
     } catch (error) {
       showToast("error", newSavedProductRef.current ? "Disco en borrador; guardado incompleto" : "No se pudo agregar",
         getErrorMessage(error, "No se pudo guardar el disco.") + (newSavedProductRef.current ? " Podés reintentar sin crear otro disco." : ""));
-    } finally { setCreatingProduct(false); }
+    } finally { setSeoVersion(v => v + 1); setCreatingProduct(false); }
   }
 
   if (!loggedIn) {
@@ -372,6 +375,7 @@ export default function AdminPage() {
           <button
             className="secondary-action"
             type="button"
+            data-admin-signout
             onClick={() => {
               window.localStorage.removeItem(storeConfig.adminStorageKey);
               try {
@@ -388,6 +392,7 @@ export default function AdminPage() {
         </div>
       </header>
 
+      <SeoCatalogStatus version={seoVersion} saving={creatingProduct || !!savingProductId || !!deletingProductId} />
       <section className="admin-summary">
         <div>
           <PackageCheck size={22} />

@@ -31,4 +31,10 @@ const nextConfig = {
   }
 };
 
-export default nextConfig;
+export default async function config(phase) {
+  if (phase === "phase-production-build") {
+    if (!process.env.SEO_BUILD_ROUTES) throw new Error("Use npm run build to prepare the public catalog.");
+    nextConfig.env.NEXT_PUBLIC_SEO_ROUTES = process.env.SEO_BUILD_ROUTES;
+  }
+  return nextConfig;
+}

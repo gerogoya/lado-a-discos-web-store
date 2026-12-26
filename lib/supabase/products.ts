@@ -57,7 +57,7 @@ export type ProductEditorInput = {
   needsReview: boolean;
 };
 
-type ProductQueryRow = ProductRow & {
+export type ProductQueryRow = ProductRow & {
   product_images: ProductImageRow[] | null;
   product_identifiers: ProductIdentifierRow[] | null;
 };
