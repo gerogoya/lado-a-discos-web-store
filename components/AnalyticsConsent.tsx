@@ -24,12 +24,19 @@ export function AnalyticsConsent() {
   }, [consent, pathname]);
 
   useEffect(() => {
+    function syncPreference(event: StorageEvent) {
+      if (event.key === analyticsConsentKey || event.key === null) {
+        setConsent(event.newValue === "accepted" || event.newValue === "declined" ? event.newValue : null);
+      }
+    }
+    window.addEventListener("storage", syncPreference);
     try {
       const saved = window.localStorage.getItem(analyticsConsentKey);
       setConsent(saved === "accepted" || saved === "declined" ? saved : null);
     } catch {
       setConsent(null);
     }
+    return () => window.removeEventListener("storage", syncPreference);
   }, []);
 
   const admin = pathname.startsWith("/admin");

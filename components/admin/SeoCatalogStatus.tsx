@@ -6,6 +6,9 @@ import type { Tables } from "@/lib/supabase/database.types";
 
 type State = Tables["catalog_seo"]["Row"];
 
+const localReview = process.env.NODE_ENV === "development" &&
+  /^https?:\/\/(localhost|127\.0\.0\.1|\[::1\])(:|\/|$)/i.test(process.env.NEXT_PUBLIC_SUPABASE_URL ?? "");
+
 export function SeoCatalogStatus({ version, saving }: { version: number; saving: boolean }) {
   const [state, setState] = useState<State>();
   const [error, setError] = useState("");
@@ -43,7 +46,7 @@ export function SeoCatalogStatus({ version, saving }: { version: number; saving:
   const active = !expired && (state?.stage === "accepted" || state?.stage === "running");
   const pending = !!state && state.revision > (active ? state.target : state.published);
   const failed = state?.stage === "failed" || (expired && state?.stage !== "idle");
-  const guard = pending || busy || sending || saving || (checked !== version && !error);
+  const guard = saving || (!localReview && (pending || busy || sending || (checked !== version && !error)));
 
   useEffect(() => {
     if (!guard) {
@@ -83,7 +86,7 @@ export function SeoCatalogStatus({ version, saving }: { version: number; saving:
   }, [guard]);
 
   async function requestUpdate() {
-    if (busy || active || sending || saving) return;
+    if (localReview || busy || active || sending || saving) return;
     setBusy(true);
     try {
       const result = await createSupabaseBrowserClient().functions.invoke("catalog-seo", { body: {} });
@@ -100,7 +103,7 @@ export function SeoCatalogStatus({ version, saving }: { version: number; saving:
     : failed ? "No se confirmó la publicación. Podés reintentar."
     : pending ? "Hay cambios pendientes de actualización SEO."
     : state ? "Catálogo SEO actualizado." : "Consultando estado SEO…";
-  const action = pending || failed
+  const action = !localReview && (pending || failed)
     ? <button type="button" className="primary-action" disabled={busy || saving || sending || active} onClick={requestUpdate}>
         {failed ? "🔄 Reintentar actualización SEO" : "🔄 Actualizar catálogo SEO"}
       </button> : null;
@@ -109,6 +112,7 @@ export function SeoCatalogStatus({ version, saving }: { version: number; saving:
     <section className="seo-banner" data-pending={pending}>
       <div role="status">
         <strong>{message}</strong>
+        {localReview && (pending || failed) && <small>La publicación SEO está deshabilitada en local. Podés salir del panel cuando termines de guardar.</small>}
         {state?.published_at && <small>Última publicación: {new Date(state.published_at).toLocaleString("es-AR")}</small>}
         {error && <p>{error}</p>}
       </div>

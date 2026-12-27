@@ -1,5 +1,6 @@
 "use client";
 
+import { commerce } from "@/lib/analytics";
 import Link from "next/link";
 import { ArrowLeft } from "lucide-react";
 import { useEffect, useState } from "react";
@@ -15,6 +16,7 @@ export function ProductLookup({ slug, initial }: { slug?: string; initial?: Prod
 }
 
 function ResolvedProduct({ slug, initial }: { slug?: string; initial?: Product }) {
+  const [resolved, setResolved] = useState(false);
   const [product, setProduct] = useState<Product | null>(initial ?? null);
   const [status, setStatus] = useState<"loading" | "ready" | "missing" | "error">(initial ? "ready" : slug ? "loading" : "missing");
 
@@ -41,6 +43,7 @@ function ResolvedProduct({ slug, initial }: { slug?: string; initial?: Product }
         }
 
         setProduct(supabaseProduct);
+        setResolved(true);
         setStatus("ready");
       } catch (error) {
         console.warn("Could not load product from Supabase.", error);
@@ -65,7 +68,8 @@ function ResolvedProduct({ slug, initial }: { slug?: string; initial?: Product }
   useEffect(() => { document.title = title; }, [title]);
 
   const marker = <span hidden data-product-slug={slug || ""}
-    data-page-title={title} data-page-ready={status !== "loading"} />;
+    data-commerce={resolved && status === "ready" && product ? JSON.stringify(commerce([product])) : undefined}
+    data-page-title={title} data-page-ready={status !== "loading" && (status !== "ready" || resolved)} />;
 
   if (status === "ready" && product) {
     return <>{marker}<ProductDetail key={product.id} product={product} /></>;

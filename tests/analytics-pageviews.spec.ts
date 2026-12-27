@@ -11,11 +11,15 @@ const row = (slug: string) => ({
 });
 
 async function setup(page: Page, consent?: "accepted" | "declined") {
+  await page.route("**/analytics-preview.js", route => route.fulfill({ contentType: "application/javascript", body: "" }));
   if (consent) await page.addInitScript(value => localStorage.setItem("lado-a-discos-analytics-consent", value), consent);
   // Inspect the actual application gtag queue without sending test traffic to Google.
   await page.route("https://www.googletagmanager.com/**", route => route.fulfill({ contentType: "application/javascript", body: "" }));
   await page.route("**/rest/v1/**", route => {
     const url = new URL(route.request().url());
+    if (url.pathname.endsWith("/homepage_content")) return route.fulfill({ json: { heading: "Test", body: "" } });
+    if (url.pathname.endsWith("/homepage_sections")) return route.fulfill({ json: [] });
+    if (url.pathname.endsWith("/contact_settings")) return route.fulfill({ json: { whatsapp: "123456789", socials: [] } });
     const slug = url.searchParams.get("slug")?.replace(/^eq\./, "");
     return route.fulfill({ json: url.pathname.endsWith("/products") ? (slug ? row(slug) : []) : null });
   });
@@ -34,6 +38,7 @@ for (const path of [legacy, query]) {
     const title = path === legacy ? "Saxon - Strong Arm Metal | LADO A DISCOS" : "The Cult - Sonic Temple | LADO A DISCOS";
     await expect(page).toHaveTitle(title);
     await expect.poll(() => views(page)).toHaveLength(1);
+    expect(await events(page, "view_item")).toMatchObject([{ value: 15000, currency: "ARS" }]);
     expect((await views(page))[0]).toMatchObject({ page_title: title, page_location: page.url() });
     await page.getByRole("button", { name: "Agregar al carrito", exact: true }).click();
     await expect(page.getByRole("button", { name: "En carrito", exact: true })).toBeDisabled();
@@ -68,7 +73,10 @@ test("slow response and query changes never send an old product under the new UR
     if (slug === "slow") await hold;
     await route.fulfill({ json: row(slug) });
   });
+  // The loading title is already in the static HTML. Wait for hydration and the actual delayed request.
+  const started = page.waitForRequest(req => new URL(req.url()).searchParams.get("slug") === "eq.slow");
   await page.goto("/producto/?slug=slow");
+  await started;
   await expect(page).toHaveTitle("Cargando disco | LADO A DISCOS");
   expect(await views(page)).toHaveLength(0);
   await page.evaluate(() => history.pushState(null, "", "/producto/?slug=vinilo-12-pulgadas-004&utm_source=test"));
@@ -91,6 +99,7 @@ for (const state of ["missing", "error", "draft"]) {
     await page.goto(legacy);
     await expect(page).toHaveTitle(`${state === "error" ? "No se pudo cargar el disco" : "Disco no encontrado"} | LADO A DISCOS`);
     await expect.poll(() => views(page)).toHaveLength(1);
+    expect(await events(page, "view_item")).toEqual([]);
     expect((await views(page))[0].page_title).not.toContain("Artista por completar");
     await expect(page.getByRole("button", { name: "Agregar al carrito", exact: true })).toHaveCount(0);
   });
@@ -101,10 +110,10 @@ test("declined consent and admin never initialize analytics", async ({ page }) =
   await page.goto(legacy);
   await expect(page).toHaveTitle("Saxon - Strong Arm Metal | LADO A DISCOS");
   expect(await views(page)).toHaveLength(0);
-  await expect(page.locator('script[src*="googletagmanager"]')).toHaveCount(0);
+  await expect(page.locator('script[src*="googletagmanager"],script[src*="analytics-preview"]')).toHaveCount(0);
   await page.evaluate(() => localStorage.setItem("lado-a-discos-analytics-consent", "accepted"));
   await page.goto("/admin/");
-  await expect(page.locator('script[src*="googletagmanager"]')).toHaveCount(0);
+  await expect(page.locator('script[src*="googletagmanager"],script[src*="analytics-preview"]')).toHaveCount(0);
   expect(await views(page)).toHaveLength(0);
 });
 
@@ -134,7 +143,7 @@ test("a resolved product waits for the Google tag before queuing its first view"
   await setup(page, "accepted");
   let releaseTag!: () => void;
   const holdTag = new Promise<void>(resolve => { releaseTag = resolve; });
-  await page.route("https://www.googletagmanager.com/gtag/js?**", async route => {
+  await page.route("**/analytics-preview.js", async route => {
     await holdTag;
     await route.fulfill({ contentType: "application/javascript", body: "" });
   });
@@ -144,4 +153,152 @@ test("a resolved product waits for the Google tag before queuing its first view"
   releaseTag();
   await expect.poll(() => views(page)).toHaveLength(1);
   expect((await views(page))[0].page_title).toBe("Saxon - Strong Arm Metal | LADO A DISCOS");
+});
+
+async function events(page: Page, name: string) {
+  return page.evaluate(event => ((window as unknown as { dataLayer?: ArrayLike<unknown>[] }).dataLayer || [])
+    .map(entry => Array.from(entry)).filter(entry => entry[0] === "event" && entry[1] === event)
+    .map(entry => entry[2] as Record<string, unknown>), name);
+}
+
+test("browser exclusion precedes tag, persists and resumes once", async ({ page }) => {
+  await setup(page, "accepted");
+  let tags = 0;
+  page.on("request", req => { if (/googletagmanager|analytics-preview/.test(req.url())) tags++; });
+  await page.goto("/?tracking=off&keep=1#catalog");
+  await expect(page).toHaveURL(/\/?\?keep=1#catalog$/);
+  await expect(page.getByText(/Medición desactivada/)).toBeVisible();
+  await page.reload();
+  await expect(page.locator(".floating-whatsapp")).toBeVisible();
+  expect(tags).toBe(0);
+  await page.evaluate(() => history.pushState(null, "", "/?tracking=on"));
+  await expect.poll(() => views(page)).toHaveLength(1);
+  expect((await views(page))[0].page_location).toBe(page.url());
+  await page.evaluate(() => history.pushState(null, "", "/?tracking=off"));
+  await expect(page.getByText(/Medición desactivada/)).toBeVisible();
+  await page.evaluate(() => history.pushState(null, "", "/?tracking=invalid"));
+  await expect.poll(() => page.evaluate(() => localStorage.getItem("lado-a-discos-tracking-off"))).toBe("1");
+  expect(await views(page)).toHaveLength(1);
+});
+
+test("on never grants consent and revocation stops collection", async ({ page }) => {
+  await setup(page);
+  await page.goto("/privacidad/?tracking=on");
+  await page.getByText(/Exclusión eliminada/).waitFor();
+  expect(await views(page)).toHaveLength(0);
+  await page.getByRole("button", { name: "Aceptar", exact: true }).click();
+  await expect.poll(() => views(page)).toHaveLength(1);
+  await page.getByText("Cambiar mi elección de Analytics").click();
+  await page.getByText("Rechazar").click();
+  expect(await views(page)).toHaveLength(0);
+});
+
+async function catalog(page: Page, sold = false) {
+  await setup(page, "accepted");
+  await page.addInitScript(() => document.addEventListener("click", e => {
+    if ((e.target as Element).closest('a[href*="wa.me"]')) e.preventDefault();
+  }, true));
+  await page.route("**/rest/v1/products?**", route => {
+    const products = [row("vinilo-12-pulgadas-004"), { ...row("the-cult-sonic-temple"), genre: "Pop" }];
+    if (sold) products[0].status = "sold";
+    const slug = new URL(route.request().url()).searchParams.get("slug")?.slice(3);
+    return route.fulfill({ json: slug ? products.find(p => p.slug === slug) : products });
+  });
+  await page.goto("/");
+  await expect(page.locator(".product-card")).toHaveCount(2);
+}
+
+for (const mobile of [false, true]) test.describe(mobile ? "touch" : "desktop", () => {
+  test.use({ viewport: mobile ? { width: 390, height: 844 } : { width: 1440, height: 1000 }, hasTouch: mobile });
+  test("genre, search privacy, selection and detail", async ({ page }) => {
+    await catalog(page);
+    await expect.poll(() => views(page)).toHaveLength(1);
+    const input = page.getByRole("textbox").first();
+    const genre = async (name: string) => {
+      if (mobile) await page.locator('[aria-haspopup="dialog"].mobile-filter').tap();
+      await page.getByRole("button", { name, exact: true }).click();
+    };
+    await genre("Rock");
+    await input.fill("  THE    Cult ");
+    await expect.poll(() => events(page, "search_no_results")).toEqual([{ search_term: "the cult", genre: "Rock", results_count: 0 }]);
+    await genre("Rock");
+    await genre("Pop");
+    await input.fill("saxon");
+    await genre("Rock");
+    await genre("Pop");
+    if (mobile) await page.getByLabel("Quitar filtro Pop").click();
+    else await genre("Todos");
+    expect((await events(page, "filter_genre")).map(e => e.results_count)).toEqual([1, 1, 1, 0, 1]);
+    await input.fill("123 456 7890");
+    await page.waitForTimeout(1100);
+    await input.fill("a@example.org");
+    await page.waitForTimeout(1100);
+    await input.fill("temporary");
+    await input.clear();
+    await input.pressSequentially("the cult");
+    await page.waitForTimeout(1100);
+    expect(await events(page, "search")).toHaveLength(1);
+    const link = page.locator(".product-card .product-image-link");
+    if (mobile) await link.tap();
+    else await link.press("Enter");
+    await expect.poll(() => events(page, "view_item")).toHaveLength(1);
+    expect(await events(page, "select_item")).toMatchObject([{ items: [{ index: 0, item_id: "the-cult-sonic-temple" }] }]);
+    await page.locator(".detail-actions a").click();
+    await page.getByText("Agregar al carrito", { exact: true }).click();
+    expect(await events(page, "whatsapp_click")).toMatchObject([{ contact_origin: "product_detail", items: [{ item_brand: "The Cult" }] }]);
+    expect(await events(page, "add_to_cart")).toMatchObject([{ action_origin: "product_detail", value: 15000 }]);
+  });
+
+  test("cart transitions and WhatsApp contain no messages", async ({ page }) => {
+    await catalog(page);
+    await expect.poll(() => views(page)).toHaveLength(1);
+    await page.locator(".floating-whatsapp").click();
+    const close = page.getByLabel("Cerrar carrito");
+    const open = page.getByLabel("Abrir carrito");
+    await open.click();
+    await close.click();
+    for (let i = 0; i < 2; i++) {
+      await page.getByRole("button", { name: "Agregar", exact: true }).first().click();
+      if (!i) await close.click();
+    }
+    await page.locator(".whatsapp-action").click();
+    const contacts = await events(page, "whatsapp_click");
+    expect(contacts).toMatchObject([{ contact_origin: "homepage" }, { contact_origin: "cart", item_count: 2, value: 30000, currency: "ARS" }]);
+    expect(JSON.stringify(contacts)).not.toMatch(/wa.me|Hola Charly/);
+    expect(await events(page, "add_to_cart")).toHaveLength(2);
+    expect(await events(page, "select_item")).toHaveLength(0);
+    await page.locator(".remove-button").first().click();
+    expect(await events(page, "view_cart")).toHaveLength(2);
+    expect(await events(page, "remove_from_cart")).toMatchObject([{ value: 15000 }]);
+    await page.reload();
+    await expect(page.locator(".product-card")).toHaveCount(2);
+    await open.click();
+    await page.locator(".remove-button").click();
+    expect(await events(page, "view_cart")).toHaveLength(1);
+    expect(await events(page, "remove_from_cart")).toHaveLength(1);
+    expect(await events(page, "add_to_cart")).toHaveLength(0);
+  });
+});
+
+test("blocked analytics leaves product and checkout usable", async ({ page }) => {
+  await setup(page, "accepted");
+  await page.route("**/analytics-preview.js", route => route.abort());
+  await page.goto(query);
+  await page.getByText("Agregar al carrito", { exact: true }).click();
+  await expect(page.getByText("En carrito", { exact: true })).toBeDisabled();
+  await expect(page.locator(".detail-actions a")).toHaveAttribute("href", /^https:\/\/wa.me/);
+  expect(await views(page)).toHaveLength(0);
+});
+
+test("catalog click, positive search and cancellation on navigation", async ({ page }) => {
+  await catalog(page, true);
+  const input = page.getByRole("textbox").first();
+  await input.fill("  SAXON ");
+  await expect.poll(() => events(page, "search")).toEqual([{ search_term: "saxon", results_count: 1 }]);
+  await input.fill("metal");
+  await page.locator("a.small-buy").click();
+  await expect.poll(() => events(page, "view_item")).toHaveLength(1);
+  await page.waitForTimeout(1050);
+  expect(await events(page, "search")).toHaveLength(1);
+  expect(await events(page, "select_item")).toHaveLength(1);
 });

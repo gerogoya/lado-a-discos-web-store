@@ -1,5 +1,7 @@
 "use client";
 
+import { commerce, enabled, safeTerm, track } from "@/lib/analytics";
+
 import { WhatsAppIcon } from "./WhatsAppIcon";
 import Link from "next/link";
 import { ContactSection } from "./ContactSection";
@@ -106,7 +108,7 @@ export function Storefront() {
   }, []);
 
   const visibleProducts = useMemo(() => {
-    const normalizedQuery = query.trim().toLowerCase();
+    const normalizedQuery = query.trim().replace(/\s+/g, " ").toLowerCase();
 
     return catalogProducts
       .filter(isVisibleInMainList)
@@ -122,6 +124,30 @@ export function Storefront() {
           .includes(normalizedQuery);
       });
   }, [catalogProducts, genre, query]);
+
+  const lastSearch = useRef("");
+  const pendingSearch = useRef(false);
+  const previousGenre = useRef(genre);
+  useEffect(() => {
+    if (previousGenre.current !== genre && loadStatus === "ready") {
+      track("filter_genre", { genre, results_count: visibleProducts.length });
+    }
+    previousGenre.current = genre;
+  }, [genre, loadStatus, visibleProducts.length]);
+
+  useEffect(() => {
+    const search_term = query.trim().replace(/\s+/g, " ").toLowerCase();
+    if (!pendingSearch.current || loadStatus !== "ready" || !safeTerm(search_term)
+        || lastSearch.current === search_term) return;
+    const timer = window.setTimeout(() => {
+      pendingSearch.current = false;
+      lastSearch.current = search_term;
+      const params = { search_term, results_count: visibleProducts.length };
+      track("search", params);
+      if (!visibleProducts.length) track("search_no_results", { ...params, genre });
+    }, 1000);
+    return () => clearTimeout(timer);
+  }, [query, genre, loadStatus, visibleProducts.length]);
 
   const genresForCatalog = useMemo(() => {
     return Array.from(new Set(catalogProducts.map((product) => product.genre).filter(Boolean))).sort();
@@ -156,25 +182,30 @@ export function Storefront() {
   const cartTotalLabel = formatTotals(cartProducts);
   const cartCount = cart.reduce((total, item) => total + item.quantity, 0);
 
-  function addToCart(product: Product) {
-    setCart((currentCart) => {
-      if (currentCart.some((item) => item.productId === product.id)) {
-        return currentCart;
-      }
+  const wasOpen = useRef(false);
+  useEffect(() => {
+    if (cartOpen && !wasOpen.current && cartProducts.length) track("view_cart", commerce(cartProducts));
+    wasOpen.current = cartOpen;
+  }, [cartOpen, cartProducts]);
 
-      const nextCart = [...currentCart, { productId: product.id, quantity: 1 }];
-      saveCart(nextCart);
-      return nextCart;
-    });
+  function addToCart(product: Product) {
+    const current = readCart();
+    if (current.some(item => item.productId === product.id)) return;
+    const next = [...current, { productId: product.id, quantity: 1 }];
+    saveCart(next);
+    setCart(next);
+    track("add_to_cart", { action_origin: "catalog", ...commerce([product]) });
     setCartOpen(true);
   }
 
   function removeFromCart(productId: string) {
-    setCart((currentCart) => {
-      const nextCart = currentCart.filter((item) => item.productId !== productId);
-      saveCart(nextCart);
-      return nextCart;
-    });
+    const removed = cartProducts.find(p => p.id === productId);
+    const current = readCart();
+    if (!removed || !current.some(item => item.productId === productId)) return;
+    const next = current.filter(item => item.productId !== productId);
+    saveCart(next);
+    setCart(next);
+    track("remove_from_cart", commerce([removed]));
   }
 
   function buildOrderMessage() {
@@ -314,7 +345,7 @@ export function Storefront() {
 
           <label className="search-field">
             <Search size={18} />
-            <input aria-label="Buscar artista, título o género" value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Buscar artista, titulo, genero..." />
+            <input aria-label="Buscar artista, título o género" value={query} onChange={(event) => { pendingSearch.current = enabled(); setQuery(event.target.value); }} placeholder="Buscar artista, titulo, genero..." />
           </label>
 
           <div className="filter-stack">
@@ -352,7 +383,8 @@ export function Storefront() {
           )}
 
           <div className="product-grid">
-            {visibleProducts.map((product) => {
+            {visibleProducts.map((product, index) => {
+              const select = () => track("select_item", { item_list_id: "catalog", ...commerce([product], index) });
               const productStatus = product.status;
               const isUnavailable = productStatus === "reserved" || productStatus === "sold";
               const isInCart = cart.some((item) => item.productId === product.id);
@@ -376,7 +408,7 @@ export function Storefront() {
                       {imageContent}
                     </div>
                   ) : (
-                    <Link className="product-image-link" href={getProductDetailHref(product)} aria-label={`Ver ${product.title}`}>
+                    <Link className="product-image-link" href={getProductDetailHref(product)} onClick={select} aria-label={`Ver ${product.title}`}>
                       {imageContent}
                     </Link>
                   )}
@@ -400,7 +432,7 @@ export function Storefront() {
                     <div className="product-purchase-row">
                       <strong>{formatCurrency(product.price, product.currency)}</strong>
                       {isUnavailable ? (
-                        <Link className="small-buy" href={getProductDetailHref(product)}>Ver más</Link>
+                        <Link className="small-buy" href={getProductDetailHref(product)} onClick={select}>Ver más</Link>
                       ) : <button
                           className="small-buy"
                           type="button"
@@ -449,6 +481,7 @@ export function Storefront() {
       {!cartOpen && contact.whatsapp && (
         <a
           className="floating-whatsapp"
+          onClick={() => track("whatsapp_click", { contact_origin: "homepage" })}
           href={buildWhatsAppUrl("Hola, estoy viendo el catálogo de Lado A Discos y quisiera hacer una consulta.", contact.whatsapp)}
           aria-label="Consultar a Lado A Discos por WhatsApp"
           target="_blank"
@@ -567,7 +600,10 @@ function CartDrawer({
           <span>Total estimado</span>
           <strong>{total || "-"}</strong>
         </div>
-        <a className={products.length ? "whatsapp-action" : "whatsapp-action disabled"} href={products.length ? orderUrl : undefined} target="_blank">
+        <a className={products.length ? "whatsapp-action" : "whatsapp-action disabled"} href={products.length ? orderUrl : undefined}
+          onClick={() => products.length && track("whatsapp_click", {
+            contact_origin: "cart", item_count: products.reduce((n, p) => n + p.quantity, 0), ...commerce(products)
+          })} target="_blank">
           <MessageCircle size={18} />
           Pedir por WhatsApp
         </a>
