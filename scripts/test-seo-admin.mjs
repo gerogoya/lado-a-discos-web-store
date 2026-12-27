@@ -32,8 +32,10 @@ try {
       "access-control-allow-headers": "*", "access-control-allow-methods": "GET, POST, OPTIONS" } });
     if (route.request().method() === "OPTIONS") return reply({});
     if (url.pathname.endsWith("/is_admin")) return reply(true);
-    if (sample && url.pathname.endsWith("/products") && url.searchParams.has("slug"))
+    if (sample && url.pathname.endsWith("/products") && url.searchParams.has("slug")) {
+      assert.equal(url.searchParams.get("slug"), "eq." + sample.slug);
       return reply([{ ...sample, status:"reserved", price:1234567 }]);
+    }
     if (url.pathname.endsWith("/catalog_seo")) return reply(state);
     if (url.pathname.endsWith("/catalog-seo")) {
       requests++;
@@ -50,6 +52,11 @@ try {
     user: { id: "mock", email: "admin@example.org" }
   })), "sb-" + project + "-auth-token");
   if (sample) {
+    await page.goto(origin + base + "/producto/?slug=" + sample.slug);
+    await page.locator(".detail-price").filter({hasText:/1.234.567/}).waitFor();
+    assert.equal(await page.locator("h1").textContent(), sample.title.trim() || sample.album.trim());
+    const canonical = "https://www.ladoadiscos.com" + base + "/producto/" + sample.slug + "/";
+    assert.equal(await page.locator('head link[rel="canonical"]').getAttribute("href"), canonical);
     await page.goto(origin + base + "/producto/" + sample.slug + "/");
     await page.locator(".detail-price").filter({hasText:/1.234.567/}).waitFor();
     assert.equal(await page.getByText("Agregar al carrito").count(), 0);

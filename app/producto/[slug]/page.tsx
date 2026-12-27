@@ -1,5 +1,6 @@
 import { readFileSync } from "node:fs";
 import { ProductLookup } from "@/components/ProductLookup";
+import { productSchema } from "@/lib/product-schema";
 import { mapProductRecord, type ProductQueryRow } from "@/lib/supabase/products";
 import { getProductShareUrl, historicalRoutes } from "@/lib/product-links";
 import { productPageTitle } from "@/lib/page-titles";
@@ -49,5 +50,10 @@ export async function generateMetadata({ params }: Props) {
 
 export default async function ProductPage({ params }: Props) {
   const { slug } = await params;
-  return <ProductLookup key={slug} slug={slug} initial={snapshot().get(slug)} />;
+  const product = snapshot().get(slug);
+  return <>
+    {product && <script type="application/ld+json"
+      dangerouslySetInnerHTML={{ __html: productSchema(product, getProductShareUrl(product)) }} />}
+    <ProductLookup key={slug} slug={slug} initial={product} />
+  </>;
 }

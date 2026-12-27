@@ -1,6 +1,7 @@
 "use client";
 
 import { thumbnailUrl } from "@/lib/thumbnails";
+import { commerce, track } from "@/lib/analytics";
 import Link from "next/link";
 import { useContact } from "./ContactProvider";
 import { getProductShareUrl } from "@/lib/product-links";
@@ -48,7 +49,9 @@ export function ProductDetail({ product: initialProduct }: { product: Product })
   }, [product, origin, contact.whatsapp]);
 
   function addToCart() {
+    const exists = readCart().some(item => item.productId === product.id);
     setCart(addCartItem(product.id));
+    if (!exists) track("add_to_cart", { action_origin: "product_detail", ...commerce([product]) });
   }
 
   return (
@@ -97,7 +100,8 @@ export function ProductDetail({ product: initialProduct }: { product: Product })
                 <ShoppingBag size={18} />
                 {isInCart ? "En carrito" : "Agregar al carrito"}
               </button>}
-            <a className="secondary-action" href={whatsappUrl} target="_blank">
+            <a className="secondary-action" href={whatsappUrl}
+              onClick={() => track("whatsapp_click", { contact_origin: "product_detail", ...commerce([product]) })} target="_blank">
               <WhatsAppIcon />
               Consultar
             </a>
