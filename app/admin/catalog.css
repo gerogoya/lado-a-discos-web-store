@@ -116,3 +116,15 @@
 .seo-dialog { width: min(92vw, 32rem); margin: auto; }
 .seo-dialog::backdrop { background: rgb(0 0 0 / 55%); }
 .seo-dialog .admin-actions { flex-wrap: wrap; margin-top: 1rem; }
+
+.admin-header .admin-actions { flex-wrap: wrap; }
+.browser-exclusion { display: grid; gap: 4px; justify-items: start; max-width: 15rem; font-size: .875rem; }
+.browser-exclusion[data-status="excluded"] span { color: #93e3ac; }
+.browser-exclusion[data-status="included"] span { color: #ffc174; }
+.seo-dialog .secondary-action { color: #241e19; background: #f6f3ec; border: 1px solid #75685b; }
+.seo-dialog .secondary-action:hover { color: #241e19; background: #eadfc9; }
+.seo-dialog .secondary-action:focus-visible { outline: 3px solid #624125; outline-offset: 2px; }
+@media (max-width: 860px) {
+  .admin-header { flex-wrap: wrap; }
+  .admin-header .browser-exclusion { flex-basis: 100%; max-width: 100%; }
+}

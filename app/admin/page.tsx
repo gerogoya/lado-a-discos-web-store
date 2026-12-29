@@ -1,6 +1,7 @@
 "use client";
 
 import "./catalog.css";
+import { BrowserExclusion } from "@/components/admin/BrowserExclusion";
 
 import { SeoCatalogStatus } from "@/components/admin/SeoCatalogStatus";
 import Link from "next/link";
@@ -369,6 +370,7 @@ export default function AdminPage() {
           <h1>Inventario editable</h1>
         </div>
         <div className="admin-actions">
+          <BrowserExclusion />
           <Link className="secondary-action" href="/">
             Ver sitio
           </Link>

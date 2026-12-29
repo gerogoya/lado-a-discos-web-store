@@ -256,6 +256,8 @@ for (const mobile of [false, true]) test.describe(mobile ? "touch" : "desktop", 
     const close = page.getByLabel("Cerrar carrito");
     const open = page.getByLabel("Abrir carrito");
     await open.click();
+    await expect(page.locator(".whatsapp-action")).not.toHaveAttribute("href");
+    expect(await events(page, "view_cart")).toHaveLength(0);
     await close.click();
     for (let i = 0; i < 2; i++) {
       await page.getByRole("button", { name: "Agregar", exact: true }).first().click();
@@ -264,6 +266,10 @@ for (const mobile of [false, true]) test.describe(mobile ? "touch" : "desktop", 
     await page.locator(".whatsapp-action").click();
     const contacts = await events(page, "whatsapp_click");
     expect(contacts).toMatchObject([{ contact_origin: "homepage" }, { contact_origin: "cart", item_count: 2, value: 30000, currency: "ARS" }]);
+    expect(contacts[1].items).toMatchObject([{ quantity: 1 }, { quantity: 1 }]);
+    for (const event of ["purchase", "whatsapp_order_click", "whatsapp_product_click"]) {
+      expect(await events(page, event)).toHaveLength(0);
+    }
     expect(JSON.stringify(contacts)).not.toMatch(/wa.me|Hola Charly/);
     expect(await events(page, "add_to_cart")).toHaveLength(2);
     expect(await events(page, "select_item")).toHaveLength(0);
@@ -301,4 +307,79 @@ test("catalog click, positive search and cancellation on navigation", async ({ p
   await page.waitForTimeout(1050);
   expect(await events(page, "search")).toHaveLength(1);
   expect(await events(page, "select_item")).toHaveLength(1);
+});
+
+for (const width of [390, 1440]) test("catalog exposure and batches " + width, async ({ page }) => {
+  await page.setViewportSize({ width, height: 844 });
+  await setup(page, "accepted");
+  const products = Array.from({ length: 51 }, (_, i) => ({
+    ...row("record-" + i), title: "Album " + i, genre: i === 50 ? "Pop" : "Rock", featured: i < 2
+  }));
+  await page.route("**/rest/v1/products?**", route => route.fulfill({ json: products }));
+  await page.goto("/");
+  const cards = page.locator(".product-card");
+  const more = page.getByRole("button", { name: "Ver más discos" });
+  await expect(cards).toHaveCount(24);
+  await expect(page.getByText(/discos en catálogo/i)).toHaveCount(0);
+  const input = page.getByLabel("Buscar artista, título o género");
+  if (width === 390) await expect(page.locator(".search-field")).toHaveCSS("background-color", "rgb(242, 232, 213)");
+  const exposed = async (index: number) => (await events(page, "view_item_list")).filter(e =>
+    e.item_list_id === "catalog" && (e.items as {index:number}[])[0].index === index);
+  expect(await exposed(23)).toHaveLength(0);
+  await cards.last().evaluate(el => el.scrollIntoView({block:"center"}));
+  await expect.poll(() => exposed(23)).toHaveLength(1);
+  await more.click();
+  await expect(cards).toHaveCount(48);
+  await more.click();
+  await expect(cards).toHaveCount(51);
+  await expect(more).toHaveCount(0);
+  await cards.nth(23).evaluate(el => el.scrollIntoView({block:"center"}));
+  await expect.poll(() => exposed(23)).toHaveLength(1);
+  await input.fill("Album 50");
+  await expect(cards).toHaveCount(1);
+  await cards.first().scrollIntoViewIfNeeded();
+  await expect.poll(() => exposed(0)).toContainEqual(expect.objectContaining({
+    items: [expect.objectContaining({item_id:"record-50", item_list_id:"catalog", index:0})]
+  }));
+  await input.fill("");
+  await expect(cards).toHaveCount(24);
+  await more.click();
+  if (width === 390) await page.getByRole("button", {name:"Filtros", exact:true}).click();
+  await page.getByRole("button", {name:"Rock", exact:true}).click();
+  await expect(cards).toHaveCount(24);
+  await expect(more).toBeVisible();
+});
+
+test("featured rotation, return and single selection share list identity", async ({ page }) => {
+  await setup(page, "accepted");
+  const products = [row("the-cult-sonic-temple"), row("vinilo-12-pulgadas-004")].map(p => ({...p, featured:true}));
+  await page.route("**/rest/v1/products?**", route => {
+    const slug = new URL(route.request().url()).searchParams.get("slug")?.slice(3);
+    return route.fulfill({json: slug ? products.find(p => p.slug === slug) : products});
+  });
+  await page.goto("/");
+  const link = page.locator(".featured-record");
+  await link.scrollIntoViewIfNeeded();
+  const seen = async () => (await events(page, "view_item_list")).filter(e => e.item_list_id === "featured");
+  await expect.poll(seen).toHaveLength(2);
+  await page.getByLabel("Disco destacado anterior").click();
+  await expect(link).toHaveAttribute("data-list-index", "0");
+  expect(await seen()).toHaveLength(2);
+  const first = (await seen())[0];
+  await link.click();
+  await expect.poll(() => events(page, "select_item")).toEqual([first]);
+  await expect(page).toHaveURL(/producto/);
+  await page.goBack();
+  await expect(page).toHaveURL(/\/$/);
+  await link.scrollIntoViewIfNeeded();
+  await expect.poll(seen).toHaveLength(3);
+});
+
+for (const host of ["127.0.0.1", "localhost"]) test("preview only on " + host, async ({ page }) => {
+  await setup(page, "accepted");
+  const google: string[] = [];
+  page.on("request", req => { if (/googletagmanager|google-analytics/.test(req.url())) google.push(req.url()); });
+  await page.goto("http://" + host + ":3000/");
+  await expect.poll(() => views(page)).toHaveLength(1);
+  expect(google).toEqual([]);
 });

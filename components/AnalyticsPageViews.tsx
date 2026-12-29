@@ -76,6 +76,7 @@ export function AnalyticsPageViews({ accepted }: { accepted: boolean }) {
       initialized.current = true;
     }
 
+    if (permit) window.dispatchEvent(new Event("analytics-enabled"));
     if (permit) analytics.gtag?.("set", { page_location: location, page_referrer: visit.current.referrer });
     const productRoute = path === "/producto" || path.startsWith("/producto/");
     const slug = path === "/producto" ? url.searchParams.get("slug")?.trim() || "" : decodeURIComponent(path.slice("/producto/".length));

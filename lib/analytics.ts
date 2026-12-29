@@ -24,13 +24,13 @@ export function track(name: string, params: Record<string, unknown>) {
 }
 
 type Line = Product & { quantity?: number };
-export function commerce(products: Line[], index?: number) {
+export function commerce(products: Line[], index?: number, list = "catalog") {
   const ars = products.every(p => p.currency === "ARS");
   const items = products.map(p => ({
     item_id: p.id, item_name: p.title || p.album, item_brand: p.artist,
     item_category: p.genre, quantity: p.quantity ?? 1,
     ...(ars && { price: p.price }),
-    ...(index !== undefined && { index, item_list_id: "catalog" })
+    ...(index !== undefined && { index, item_list_id: list })
   }));
   return {
     items,
