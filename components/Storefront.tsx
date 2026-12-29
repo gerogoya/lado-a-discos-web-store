@@ -1,5 +1,6 @@
 "use client";
 
+import { useListAnalytics } from "./useListAnalytics";
 import { commerce, enabled, safeTerm, track } from "@/lib/analytics";
 
 import { WhatsAppIcon } from "./WhatsAppIcon";
@@ -23,9 +24,12 @@ import { defaultHomepageContent, type HomepageContent, type HomepageSection } fr
 import type { Product, ProductCurrency, ProductStatus } from "@/types/product";
 
 
+const batchSize = 24;
+
 export function Storefront() {
   const contact = useContact();
   const [query, setQuery] = useState("");
+  const [limit, setLimit] = useState(batchSize);
   const [genre, setGenre] = useState("Todos");
   const filterDialog = useRef<HTMLDialogElement>(null);
   useEffect(() => {
@@ -125,6 +129,9 @@ export function Storefront() {
       });
   }, [catalogProducts, genre, query]);
 
+  const displayed = useMemo(() => visibleProducts.slice(0, limit), [visibleProducts, limit]);
+  const catalog = useListAnalytics("catalog", displayed, JSON.stringify([genre, query.trim().toLowerCase()]));
+
   const lastSearch = useRef("");
   const pendingSearch = useRef(false);
   const previousGenre = useRef(genre);
@@ -160,6 +167,7 @@ export function Storefront() {
       .slice(0, 5);
     return selected.length ? selected : publishedProducts.slice(0, 1);
   }, [catalogProducts]);
+  const featured = useListAnalytics("featured", featuredProducts, "", featuredIndex);
   const featuredProduct = featuredProducts[featuredIndex % Math.max(featuredProducts.length, 1)];
 
   useEffect(() => {
@@ -251,6 +259,7 @@ export function Storefront() {
       {["Todos", ...genresForCatalog].map(item => (
         <button className={genre === item ? "chip active" : "chip"} type="button" key={item}
           aria-pressed={genre === item} onClick={() => {
+            setLimit(batchSize);
             setGenre(item);
             filterDialog.current?.close();
           }}>
@@ -292,10 +301,10 @@ export function Storefront() {
           </div>
         </div>
 
-        {featuredProduct && <div className="featured-carousel" role="region" aria-label="Discos destacados"
+        {featuredProduct && <div ref={featured.root} className="featured-carousel" role="region" aria-label="Discos destacados"
           onMouseEnter={() => setCarouselInteracting(true)} onMouseLeave={() => setCarouselInteracting(false)}
           onFocusCapture={() => setCarouselInteracting(true)} onBlurCapture={event => { if (!event.currentTarget.contains(event.relatedTarget)) setCarouselInteracting(false); }}>
-          <Link className="featured-record" href={getProductDetailHref(featuredProduct)} key={featuredProduct.id}
+          <Link data-list-index={featuredIndex} onClick={() => featured.select(featuredIndex)} className="featured-record" href={getProductDetailHref(featuredProduct)} key={featuredProduct.id}
             onTouchStart={event => {
               const touch = event.touches[0];
               swipeStart.current = event.touches.length === 1 && featuredProducts.length > 1 &&
@@ -345,8 +354,11 @@ export function Storefront() {
 
           <label className="search-field">
             <Search size={18} />
-            <input aria-label="Buscar artista, título o género" value={query} onChange={(event) => { pendingSearch.current = enabled(); setQuery(event.target.value); }} placeholder="Buscar artista, titulo, genero..." />
+            <input aria-label="Buscar artista, título o género" value={query} onChange={(event) => { pendingSearch.current = enabled(); setLimit(batchSize); setQuery(event.target.value); }} placeholder="Buscar artista, título o género" />
           </label>
+          <button type="button" className="chip mobile-filter" aria-label="Filtros" aria-haspopup="dialog" onClick={() => filterDialog.current?.showModal()}>
+            <SlidersHorizontal size={21} />
+          </button>
 
           <div className="filter-stack">
             <span className="filter-label">Genero</span>
@@ -367,24 +379,16 @@ export function Storefront() {
         </aside>
 
         <div className="catalog-content">
-          <div className="section-heading">
-            <div>
-              <p className="eyebrow">Catalogo inicial</p>
-              <h2>{visibleProducts.length} discos en catálogo</h2>
-            </div>
-            <button type="button" className="chip mobile-filter" aria-haspopup="dialog" onClick={() => filterDialog.current?.showModal()}>
-              <SlidersHorizontal size={17} /> Filtros
-            </button>
-          </div>
+          <h2 className="visually-hidden">Catálogo</h2>
           {genre !== "Todos" && (
-            <button type="button" className="chip active mobile-filter" aria-label={`Quitar filtro ${genre}`} onClick={() => setGenre("Todos")}>
+            <button type="button" className="chip active mobile-filter" aria-label={`Quitar filtro ${genre}`} onClick={() => { setLimit(batchSize); setGenre("Todos"); }}>
               {genre} <X size={16} />
             </button>
           )}
 
-          <div className="product-grid">
-            {visibleProducts.map((product, index) => {
-              const select = () => track("select_item", { item_list_id: "catalog", ...commerce([product], index) });
+          <div ref={catalog.root} className="product-grid">
+            {displayed.map((product, index) => {
+              const select = () => catalog.select(index);
               const productStatus = product.status;
               const isUnavailable = productStatus === "reserved" || productStatus === "sold";
               const isInCart = cart.some((item) => item.productId === product.id);
@@ -402,7 +406,7 @@ export function Storefront() {
               );
 
               return (
-                <article className="product-card" key={product.id}>
+                <article data-list-index={index} className="product-card" key={product.id}>
                   {isCustomProduct(product.id) ? (
                     <div className="product-image-link disabled-detail" aria-label={`Vista previa de ${product.title}`}>
                       {imageContent}
@@ -448,6 +452,11 @@ export function Storefront() {
               );
             })}
           </div>
+          {limit < visibleProducts.length && (
+            <button type="button" className="primary-action more-records" onClick={() => setLimit(n => n + batchSize)}>
+              Ver más discos
+            </button>
+          )}
         </div>
       </section>
 

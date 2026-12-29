@@ -529,6 +529,8 @@ p {
   color: var(--soft);
 }
 
+.catalog-content .more-records { display: flex; margin: 24px auto 0; }
+
 .mobile-filter {
   display: none;
 }
@@ -1488,26 +1490,15 @@ transform: translateY(-1px) rotate(-45deg);}
   }
 
   .filters-panel > .panel-heading,
-  .filters-panel > .filter-stack,
-  .catalog-content .section-heading .eyebrow {
-    display: none;
-  }
+  .filters-panel > .filter-stack { display: none; }
 
-  .search-field:focus-within {
-    border-color: var(--paper);
-  }
-
-  .catalog-content .section-heading {
-    flex-direction: row;
-    align-items: center;
-    gap: 8px;
-    margin-bottom: 16px;
-  }
-
-  .catalog-content .section-heading h2 {
-    font-size: clamp(18px, 5vw, 24px);
-    line-height: 1.2;
-  }
+  .filters-panel { display: grid; grid-template-columns: minmax(0, 1fr) 48px; gap: 10px; }
+  .filters-panel .mobile-filter { justify-content: center; padding: 0; height: 48px; }
+  .search-field { background: #f2e8d5; color: #241e19; padding: 0 10px; gap: 6px; }
+  .search-field svg { flex-shrink: 0; }
+  .search-field input { color: #241e19; font-size: 16px; padding: 0; }
+  .search-field input::placeholder { color: #62594f; opacity: 1; }
+  .search-field:focus-within { outline: 2px solid var(--paper); outline-offset: 3px; }
 
   .mobile-filter {
     display: inline-flex;
