@@ -368,10 +368,7 @@ export function Storefront() {
 
         <div className="catalog-content">
           <div className="section-heading">
-            <div>
-              <p className="eyebrow">Catalogo inicial</p>
-              <h2>{visibleProducts.length} discos en catálogo</h2>
-            </div>
+            <h2 className="visually-hidden">Catálogo</h2>
             <button type="button" className="chip mobile-filter" aria-haspopup="dialog" onClick={() => filterDialog.current?.showModal()}>
               <SlidersHorizontal size={17} /> Filtros
             </button>
